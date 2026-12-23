@@ -1,21 +1,17 @@
 #
-# RTL9617C 源码仓库自动编译流水线（基于 P3TERX/Actions-OpenWrt 模板改造）
+# RTL9617C 云编译流水线（fork 自 crysister/rtl9617c-immortalwrt，基于 P3TERX/Actions-OpenWrt 模板改造）
 #
-# 本 workflow 运行在 crysister/rtl9617c-immortalwrt 源码仓库内：
-#   - 任意分支 push 自动编译当前提交（使用提交里的 configs/ 与 diy-part*.sh）
+# 本 workflow 运行在 PoorMilk/rtl9617c-immortalwrt（crysister/rtl9617c-immortalwrt 的 fork）内：
+#   - 每周五 18:00 UTC 定时编译（默认 all = TYFZA1 2.5G / TYFCA1 2.5G / PT1500-H01 2.5G 三款）
 #   - 也支持 Actions 页面 workflow_dispatch 手动选择机型和参数
-#   - 编译产物上传 Artifact，并按配置发布到本仓库 Release
+#   - 产物按固定命名发布到本仓库 Release（保留最近 6 个，latest 指向最新一次构建）
 #
 # This is free software, licensed under the MIT License.
 #
 
-name: Realtek Taurus ImmortalWrt Builder
+name: RTL9617C Firmware
 
 on:
-  push:
-    branches:
-      - '**'
-  repository_dispatch:
   workflow_dispatch:
     inputs:
       soc:
@@ -26,24 +22,16 @@ on:
         options:
           - taurus
       profile:
-        description: '机型（常用机型直接选；all=全部机型）'
+        description: '机型（all = 本仓库三款机型一起编）'
         required: true
-        default: 'youhua_pt1500_h10_2p5g'
+        default: 'all'
         type: choice
         options:
-          # ---- taurus (RTL9617C / RTL9615C / RTL9607DM) ----
-          - youhua_pt1500_h10_2p5g
+          # ---- 本仓库维护的三款（all = 三款一起编）----
+          - all
           - youhua_pt1500_h01_2p5g
-          - youhua_pt1570_h10_cu_2p5g
-          - youhua_pt1570_h10_ct_2p5g
           - tianyi_tyfza1_2p5g
           - tianyi_tyfca1_2p5g
-          - youhua_pt1570_r10_4ge
-          - tianyi_tyfza1_4ge
-          - tianyi_tyfza1_2p5g_asic
-          - tianyi_tyfza1_4ge_asic
-          # ---- 全部 ----
-          - all
       profile_custom:
         description: '机型（自定义，填了则覆盖上面的选择；一般留空）'
         required: false
@@ -144,23 +132,15 @@ on:
         default: true
         type: boolean
 
+  schedule:
+    - cron: '0 18 * * 5'
 # =========================================================
-# 机型表（与上面 profile 下拉的 options 一一对应，改机型时两处一起改）
+# 机型表（与上面 profile 下拉的 options 一一对应）
 #
-#   taurus/generic（10 个）:
-#     youhua_pt1500_h10_2p5g    （友华 PT1500-H10 2.5G，含原生 FXS 电话口）
-#     youhua_pt1500_h01_2p5g    （友华 PT1500-H01 2.5G，无电话口）
-#     youhua_pt1570_h10_cu_2p5g （友华 PT1570-H10-CU 2.5G，Wi-Fi 6 + WFO + FXS）
-#     youhua_pt1570_h10_ct_2p5g （友华 PT1570-H10-CT 2.5G，Wi-Fi 6 + WFO + FXS）
-#     tianyi_tyfza1_2p5g        （天邑 TYFZA1 2.5G FPGA，Wi-Fi 6 + WFO + FXS + FTTR）
-#     tianyi_tyfca1_2p5g        （天邑 TYFCA1 2.5G GPON ONT / RTL9607DM，Wi-Fi 6）
-#     youhua_pt1570_r10_4ge     （友华 PT1570-R10 4GE，Wi-Fi 6 + WFO）
-#     tianyi_tyfza1_4ge         （天邑 TYFZA1 4GE FPGA 版，Wi-Fi 6 + WFO + FXS + FTTR）
-#     tianyi_tyfza1_2p5g_asic   （天邑 TYFZA1 2.5G ASIC / UMM1001M 版，Wi-Fi 6 + WFO + FXS + FTTR）
-#     tianyi_tyfza1_4ge_asic    （天邑 TYFZA1 4GE ASIC / UMM1001M 版，Wi-Fi 6 + WFO + FXS + FTTR）
-#
-# ⚠ 上游新增机型时，这里、profile.options 和下面的 ALLOWED 都要补，
-#   否则下拉里选不到 / 校验会被拒。
+#   taurus/generic（本 fork 固定三款，all = 三款一起编）:
+#     youhua_pt1500_h01_2p5g    （友华 PT1500-H01 2.5G）
+#     tianyi_tyfza1_2p5g        （天邑 TYFZA1 2.5G FPGA，含 FTTR + FXS）
+#     tianyi_tyfca1_2p5g        （天邑 TYFCA1 2.5G）
 # =========================================================
 
 env:
@@ -177,7 +157,7 @@ env:
 
   SOC: ${{ github.event.inputs.soc || 'taurus' }}
   # 机型：下拉选择优先，profile_custom 填了则覆盖（用于 all 之外的临时机型）
-  PROFILE: ${{ github.event.inputs.profile_custom || github.event.inputs.profile || 'youhua_pt1500_h10_2p5g' }}
+  PROFILE: ${{ github.event.inputs.profile_custom || github.event.inputs.profile || 'all' }}
   CONFIG_NAME: ${{ github.event.inputs.config_file || 'auto' }}
 
   UPLOAD_BIN_DIR: false
@@ -219,7 +199,7 @@ jobs:
         echo "=========================================="
         # 机型必须属于所选 SoC，否则后面 defconfig 会静默剔除 TARGET_DEVICE
         case "${SOC}" in
-          taurus|rtl9617c) ALLOWED="youhua_pt1500_h10_2p5g youhua_pt1500_h01_2p5g youhua_pt1570_h10_cu_2p5g youhua_pt1570_h10_ct_2p5g tianyi_tyfza1_2p5g tianyi_tyfca1_2p5g youhua_pt1570_r10_4ge tianyi_tyfza1_4ge tianyi_tyfza1_2p5g_asic tianyi_tyfza1_4ge_asic all" ;;
+          taurus|rtl9617c) ALLOWED="youhua_pt1500_h01_2p5g tianyi_tyfza1_2p5g tianyi_tyfca1_2p5g all" ;;
           *) echo "::error::未知 SoC: ${SOC}（只支持 taurus）"; exit 1 ;;
         esac
         ok=0
@@ -431,9 +411,14 @@ jobs:
           echo "CONFIG_TARGET_taurus=y"
           echo "CONFIG_TARGET_taurus_generic=y"
           if [ "${PROFILE}" = "all" ]; then
-            echo "CONFIG_TARGET_ALL_PROFILES=y"
+            # 本 fork 的 all = 三款机型一起编（不是上游的 10 款全编）
+            echo "CONFIG_TARGET_ALL_PROFILES=n"
             echo "CONFIG_TARGET_MULTI_PROFILE=y"
             echo "CONFIG_TARGET_PER_DEVICE_ROOTFS=y"
+            for d in youhua_pt1500_h01_2p5g tianyi_tyfza1_2p5g tianyi_tyfca1_2p5g; do
+              echo "CONFIG_TARGET_DEVICE_taurus_generic_DEVICE_${d}=y"
+              echo "CONFIG_TARGET_DEVICE_PACKAGES_taurus_generic_DEVICE_${d}=\"\""
+            done
           else
             echo "CONFIG_TARGET_ALL_PROFILES=n"
             echo "CONFIG_TARGET_MULTI_PROFILE=y"
@@ -516,7 +501,27 @@ jobs:
 
           echo "✅ MULTI_PROFILE=y / PER_DEVICE_ROOTFS=y / (B) 命中 ${PROFILE} —— DEVICE_PACKAGES 会合进 rootfs"
         else
-          echo "✅ 多机型模式（all）：MULTI_PROFILE=y"
+          if ! grep -q "^CONFIG_TARGET_MULTI_PROFILE=y" .config; then
+            echo "::error::MULTI_PROFILE 没生效"
+            exit 1
+          fi
+          if ! grep -q "^CONFIG_TARGET_PER_DEVICE_ROOTFS=y" .config; then
+            echo "::error::PER_DEVICE_ROOTFS 没生效"
+            exit 1
+          fi
+          for d in youhua_pt1500_h01_2p5g tianyi_tyfza1_2p5g tianyi_tyfca1_2p5g; do
+            if ! grep -q "^CONFIG_TARGET_DEVICE_taurus_generic_DEVICE_${d}=y" .config; then
+              echo "::error::all 模式缺少设备: ${d}"
+              exit 1
+            fi
+          done
+          EXTRA=$(grep -oE "^CONFIG_TARGET_DEVICE_taurus_generic_DEVICE_[A-Za-z0-9_.-]+=y" .config \
+            | sed 's/.*_DEVICE_//; s/=y$//' | grep -vxE "youhua_pt1500_h01_2p5g|tianyi_tyfza1_2p5g|tianyi_tyfca1_2p5g" || true)
+          if [ -n "${EXTRA}" ]; then
+            echo "::error::all 模式多勾了机型: ${EXTRA}"
+            exit 1
+          fi
+          echo "✅ 三机型模式（all）：MULTI_PROFILE=y / PER_DEVICE_ROOTFS=y / PT1500-H01 + TYFZA1 + TYFCA1"
         fi
 
     # =========================================================
@@ -938,6 +943,20 @@ jobs:
       run: |
         cd bin/targets/*/*
         rm -rf packages
+        # 固件固定命名（不带时间戳，latest 永久链接稳定）；元数据一律不发
+        for f in immortalwrt-taurus-generic-*-squashfs-sysupgrade.itb; do
+          [ -f "$f" ] || continue
+          p="${f#immortalwrt-taurus-generic-}"; p="${p%-squashfs-sysupgrade.itb}"
+          mv -f "$f" "rtl9617c-${p}-sysupgrade.itb"
+        done
+        for f in immortalwrt-taurus-generic-*-initramfs-recovery.itb; do
+          [ -f "$f" ] || continue
+          p="${f#immortalwrt-taurus-generic-}"; p="${p%-initramfs-recovery.itb}"
+          mv -f "$f" "rtl9617c-${p}-initramfs.itb"
+        done
+        find . -maxdepth 1 -type f ! -name 'rtl9617c-*.itb' -delete
+        [ "$(ls -A .)" ] || { echo "::error::没有可发布的固件"; exit 1; }
+        ls -lh
         echo "FIRMWARE=$(pwd -P)" >> "$GITHUB_ENV"
         echo "status=success" >> "$GITHUB_OUTPUT"
 
@@ -952,39 +971,40 @@ jobs:
       id: tag
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
-        echo "release_tag=taurus-$(date +"%Y.%m.%d-%H%M")" >> "$GITHUB_OUTPUT"
+        echo "release_tag=rtl9617c-$(date +"%Y%m%d-%H%M")" >> "$GITHUB_OUTPUT"
         {
-          echo "Realtek Taurus ImmortalWrt ${SOC} / ${PROFILE}"
+          echo "RTL9617C 固件（${PROFILE}）"
           echo ""
           echo "- 源码: ${SOURCE}@${REPO_BRANCH}"
-          echo "- SoC: \`${SOC}\`"
           echo "- 机型: \`${PROFILE}\`"
           echo "- 构建: $(date +'%Y-%m-%d %H:%M:%S %Z')"
+          echo "- 刷机: LuCI - 系统 - 备份/升级，或 \`sysupgrade -n <固件>\`"
         } > release.txt
         echo "status=success" >> "$GITHUB_OUTPUT"
 
     - name: Upload firmware to release
-      uses: softprops/action-gh-release@master
+      uses: softprops/action-gh-release@v2
       if: steps.tag.outputs.status == 'success' && !cancelled()
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
         tag_name: ${{ steps.tag.outputs.release_tag }}
+        name: RTL9617C 固件
         body_path: release.txt
         files: ${{ env.FIRMWARE }}/*
+        # 只有 all（三款齐全）才更新 latest，保证 latest 下的永久链接不 404
+        make_latest: ${{ env.PROFILE == 'all' }}
 
-    - name: Delete workflow runs
+    - name: Cleanup old workflow runs
       if: (!cancelled())
-      uses: Mattraks/delete-workflow-runs@main
-      with:
-        retain_days: 0
-        keep_minimum_runs: 2
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        gh run list --repo "${{ github.repository }}" --limit 100 --json databaseId \
+          --jq '.[6:] | .[].databaseId' | while read -r run_id; do
+            [ -n "$run_id" ] && gh run delete "$run_id" --repo "${{ github.repository }}" || true
+          done
 
-    # 原来用 dev-drprasad/delete-older-releases@master，但它的 action.yml
-    # 至今还是 `using: node20` → 每次发版都吃一条 Node 20 弃用警告。
-    # 上游长期没跟进，改成 runner 自带的 gh CLI，行为等价：
-    #   keep_latest: 3  → 只留最新 3 个
-    #   delete_tags: true → --cleanup-tag 连 tag 一起删
     - name: Remove old Releases
       if: env.UPLOAD_RELEASE == 'true' && !cancelled()
       env:
@@ -992,10 +1012,9 @@ jobs:
       run: |
         echo "现有 release："
         gh release list --limit 100
-        # 落文件再 while read：管道会进子 shell；且 `[ -z "$x" ] && continue`
-        # 在 bash -e 下整条返回 1 会直接杀脚本，必须写成 if。
+        # 保留最近 6 个 release（连同 tag 一起清理）
         gh release list --limit 100 --json tagName,createdAt \
-          --jq 'sort_by(.createdAt) | reverse | .[3:] | .[].tagName' > /tmp/old-tags.txt
+          --jq 'sort_by(.createdAt) | reverse | .[6:] | .[].tagName' > /tmp/old-tags.txt
         while IFS= read -r tag; do
           if [ -z "$tag" ]; then
             continue
