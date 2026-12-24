@@ -53,7 +53,6 @@ luci-app-autoreboot
 !btrfs-progs
 !e2fsprogs
 !f2fs-tools
-!mount-utils
 !kmod-fs-btrfs
 !kmod-usb-storage
 !kmod-usb-storage-extras
