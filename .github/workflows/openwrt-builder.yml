@@ -262,8 +262,12 @@ jobs:
     - name: Copy files overlay
       run: |
         if [ -d "$GITHUB_WORKSPACE/files" ]; then
-          mkdir -p openwrt/files
-          cp -a "$GITHUB_WORKSPACE/files/." openwrt/files/
+          # 本仓库的 openwrt 是指向 GITHUB_WORKSPACE 本身的软链（/workdir/openwrt → workspace），
+          # files/ 本来就在构建树根目录，此时 cp 会报 "are the same file"；只有目录不同才拷贝
+          if [ "$(readlink -f openwrt/files)" != "$(readlink -f "$GITHUB_WORKSPACE/files")" ]; then
+            mkdir -p openwrt/files
+            cp -a "$GITHUB_WORKSPACE/files/." openwrt/files/
+          fi
           chmod +x openwrt/files/etc/uci-defaults/* 2>/dev/null || true
           find openwrt/files -type f | sed 's/^/  files: /'
         fi
