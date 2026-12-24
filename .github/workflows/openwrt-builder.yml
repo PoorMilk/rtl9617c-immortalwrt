@@ -13,10 +13,6 @@
 name: RTL9617C Firmware
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - '.github/workflows/openwrt-builder.yml'
   workflow_dispatch:
     inputs:
       soc:
