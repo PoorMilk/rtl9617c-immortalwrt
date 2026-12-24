@@ -10,7 +10,7 @@
 # 本仓库原则：**除下面这两项，其余全部保持 ponwrt 上游默认**。
 #   - 不改默认 LAN 地址（上游 192.168.1.1）
 #   - 不改主机名（上游 OpenWrt）
-#   - 不改主题（默认 bootstrap，由 files/etc/uci-defaults/99-default-theme 保持）
+#   - 主题固定为 design（luci-light 集合的 bootstrap 依赖在此替换，默认值由 99-default-theme 保持）
 #   - 不加固件版本后缀（保持上游 DISTRIB_DESCRIPTION 原样）
 #
 # 想改其中任何一项时，在对应位置显式加回改写逻辑即可。
@@ -53,6 +53,19 @@ if [ -f "$IPTV" ]; then
   fi
 else
   echo "::warning::files/www/iptv.m3u8 不存在，固件将不含 IPTV 列表"
+fi
+
+# ---------------------------------------------------------
+# 3. 主题：只保留 design
+#    luci-light 集合的 Makefile 硬依赖 +luci-theme-bootstrap（select 优先级高于
+#    `# CONFIG_PACKAGE_luci-theme-bootstrap is not set`），不替换掉的话 defconfig
+#    会把 bootstrap / bootstrap-dark / bootstrap-light 三个包又拉回来。
+# ---------------------------------------------------------
+if [ -d feeds/luci/collections ]; then
+  find feeds/luci/collections -type f -name Makefile -exec sed -i 's/luci-theme-bootstrap/luci-theme-design/g' {} +
+  echo "✅ luci-light 集合主题依赖已替换为 luci-theme-design"
+else
+  echo "::warning::feeds/luci/collections 不存在，跳过主题依赖替换"
 fi
 
 echo "=========================================="

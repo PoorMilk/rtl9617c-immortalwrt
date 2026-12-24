@@ -6,16 +6,18 @@
 #   # 开头 / 空行        → 忽略
 
 # ---------------------------------------------------------------
-# 主题（对齐 ipq60xx：7 套，默认 bootstrap；argon 已彻底移除）
-luci-theme-bootstrap
+# 主题（只保留 design；bootstrap 自带 dark/light 共三个包太臃肿，其余主题全部移除）
 luci-theme-design
-luci-theme-footstrap
-luci-theme-7dollar
-luci-theme-aurora
-luci-theme-maofan
-luci-theme-vantage
+!luci-theme-bootstrap
+!luci-theme-bootstrap-dark
+!luci-theme-bootstrap-light
 !luci-theme-argon
-# 仪表盘（maofan 等主题的首页链接 admin/dashboard 依赖它）
+!luci-theme-footstrap
+!luci-theme-7dollar
+!luci-theme-aurora
+!luci-theme-maofan
+!luci-theme-vantage
+# 仪表盘
 luci-mod-dashboard
 luci-i18n-dashboard-zh-cn
 
@@ -91,7 +93,6 @@ ip-full
 mtr-nojson
 socat
 conntrack
-mount-utils
 xz-utils
 openssl-util
 ca-bundle

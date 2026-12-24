@@ -4,7 +4,7 @@
 # Description: RTL9617C 主路由固件 DIY script part 1（在 feeds update 之前运行，cwd = openwrt 根目录）
 #
 # 对齐 ipq60xx-firmware 仓库风格：
-#   - 主题：bootstrap / design / footstrap / 7dollar / aurora / maofan / vantage（默认 bootstrap，无 argon）
+#   - 主题：只保留 design（bootstrap 自带 dark/light 共三个包太臃肿，其余主题全部移除）
 #   - 插件：OpenClash（feeds 自带）/ ttyd / Lucky / autoreboot（无磁盘类插件/工具）
 #   - 螃蟹特色：rtl9617c-packages（PON / PE / QoS v2 / IPTV v2 / MultiWAN / FXS / FTTR）
 #              + rtl9617c-toys（状态温度 / 客户端速率 / PON 桥接助手）
@@ -271,9 +271,9 @@ else
 fi
 
 # ---------------------------------------------------------
-# ---------------------------------------------------------
-# LuCI 主题（对齐 ipq60xx：只装主题包本身，不引入附带应用/插件）
-#   luci-theme-bootstrap 为 LuCI 官方内置主题（feeds/luci/themes），无需克隆
+# LuCI 主题：只保留 design（其余主题全部移除）
+#   bootstrap 自带 bootstrap / bootstrap-dark / bootstrap-light 三个主题包，太臃肿；
+#   footstrap / 7dollar / aurora / maofan / vantage / argon 全部移除，不再克隆
 # ---------------------------------------------------------
 clone_theme() {  # clone_theme <包目录名> <仓库地址> <分支> [仓库内的包子目录]
   local name="$1" repo="$2" branch="$3" subdir="$4" tmp i
@@ -303,35 +303,6 @@ clone_theme() {  # clone_theme <包目录名> <仓库地址> <分支> [仓库内
 clone_theme luci-theme-design    https://github.com/0x676e67/luci-theme-design js
 # design 是 Lua 模板主题（luasrc/view/themes/design/*.htm），需要 Lua 运行时桥接才能渲染
 sed -i 's|^LUCI_DEPENDS:=.*|LUCI_DEPENDS:=+luci-lua-runtime +luci-compat|' "$PKG_DIR/luci-theme-design/Makefile"
-clone_theme luci-theme-footstrap https://github.com/VizzleTF/luci-theme-footstrap main luci-theme-footstrap
-clone_theme luci-theme-7dollar   https://github.com/itsmaiGe/luci-theme-7dollar main
-# OpenWrt master 的 luci.mk 会用宿主 ucode 预编译 .ut 模板（ucode -T -c），
-# 7dollar 的模板 import 了主题自带的 ucode 模块 luci.7dollar，编译期找不到该模块会直接报错。
-# 像 luci.mk 对 luci.core 那样把它声明为运行时动态链接即可（luci.mk 里是 ?=，这里覆盖生效）。
-if ! grep -q 'dynlink=luci\.7dollar' "$PKG_DIR/luci-theme-7dollar/Makefile"; then
-  sed -i 's|^include \$(TOPDIR)/feeds/luci/luci\.mk|LUCI_UT_CFLAGS?=no-interp,dynlink=luci.core,dynlink=luci.7dollar,dynlink=digest,dynlink=log,dynlink=nl80211,dynlink=resolv,dynlink=rtnl,dynlink=ubus,dynlink=uci,dynlink=uloop\n&|' "$PKG_DIR/luci-theme-7dollar/Makefile"
-fi
-# 7dollar 的 menu.d 会按“当前主题是 7dollar”条件注入 admin/home、admin/clients、admin/apps 三个菜单。
-# LuCI 把菜单树缓存在浏览器 sessionStorage 里，切换主题不会刷新缓存，残留的 Home/设备/Apps 在别的主题里
-# 点开就会 404（Request path "admin/home" is invalid）。这里只保留“外观”页，去掉这三个条件菜单。
-cat > "$PKG_DIR/luci-theme-7dollar/root/usr/share/luci/menu.d/luci-theme-7dollar.json" <<'EOF'
-{
-	"admin/system/appearance": {
-		"title": "Appearance",
-		"order": 3,
-		"action": {
-			"type": "view",
-			"path": "7dollar/appearance"
-		},
-		"depends": {
-			"acl": [ "luci-theme-7dollar" ]
-		}
-	}
-}
-EOF
-clone_theme luci-theme-aurora    https://github.com/eamonxg/luci-theme-aurora master
-clone_theme luci-theme-maofan    https://github.com/huladabang/luci-theme-maofan main packages/luci-theme-maofan
-clone_theme luci-theme-vantage   https://github.com/anothaDev/luci-theme-vantage main luci-theme-vantage
 
 # ---------------------------------------------------------
 # 插件（对齐 ipq60xx：OpenClash 直接取 immortalwrt/luci feed 自带版本；
@@ -356,7 +327,7 @@ rm -rf "$LUCKY_TMP"
 # 磁盘类插件（partexp 分区扩容 / mini-diskmanager 磁盘管理）已按主路由定位全部移除
 
 # 自检：默认启用的插件源码必须存在，否则 defconfig 会静默剔除
-for d in luci-theme-design luci-theme-footstrap luci-theme-7dollar luci-theme-aurora luci-theme-maofan luci-theme-vantage \
+for d in luci-theme-design \
          luci-app-lucky lucky; do
   if [ ! -f "$PKG_DIR/$d/Makefile" ]; then
     echo "::error::$PKG_DIR/$d/Makefile 不存在，插件/主题未就绪"
