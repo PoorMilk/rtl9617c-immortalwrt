@@ -128,6 +128,7 @@ fi
 if [ "${OPT_LUCKY:-true}" = "true" ]; then
   echo "--- 插件: Lucky（对齐 ipq60xx）---"
   enable_pkg luci-app-lucky
+  enable_pkg luci-i18n-lucky-zh-cn
 fi
 
 if [ -n "${EXTRA_PACKAGES:-}" ]; then

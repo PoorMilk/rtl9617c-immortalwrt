@@ -19,12 +19,15 @@ luci-theme-vantage
 # 插件（对齐 ipq60xx：OpenClash / ttyd / Lucky / autoreboot / mini-diskmanager / partexp）
 luci-app-openclash
 luci-app-lucky
+luci-i18n-lucky-zh-cn
 ttyd
 luci-app-ttyd
 luci-i18n-ttyd-zh-cn
 luci-app-autoreboot
 luci-app-mini-diskmanager
+luci-i18n-mini-diskmanager-zh-cn
 luci-app-partexp
+luci-i18n-partexp-zh-cn
 
 # 删除插件（与 ipq60xx 一致）
 !luci-app-attendedsysupgrade
@@ -70,7 +73,6 @@ libatomic
 libstdcpp
 libpthread
 librt
-kmod-ovpn-backports
 
 # ---------------------------------------------------------------
 # 硬件转发 / 全锥 NAT / 隧道 / BBR / CAKE
