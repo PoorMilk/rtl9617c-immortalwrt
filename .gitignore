@@ -13,7 +13,10 @@
 /logs
 /feeds
 /feeds.conf
-/files
+# 只忽略构建目录 /files 的常规内容；files/etc、files/www 需要入库（uci-defaults / sysctl.d / iptv 列表）
+/files/*
+!/files/etc/
+!/files/www/
 /target/linux/feeds
 /overlay
 /package/feeds

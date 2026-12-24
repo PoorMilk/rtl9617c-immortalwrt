@@ -1,0 +1,7 @@
+#!/bin/sh
+# 保持固件默认主题为 Design（本固件唯一安装的主题）：
+# design 主题自带的 30_luci-theme-design 会在首次启动时注册主题并设为当前主题，
+# 本脚本排在它之后执行再确认一遍。
+uci -q set luci.main.mediaurlbase='/luci-static/design'
+uci -q commit luci
+exit 0

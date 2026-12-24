@@ -1,0 +1,12 @@
+#!/bin/sh
+# 全锥型 NAT：firewall4 的 fullcone 开关（UDP 全锥；IPv6 已彻底关闭，fullcone6 保持关）
+# 同时清掉 ULA 前缀并运行时再关一次 IPv6（/etc/sysctl.d/99-disable-ipv6.conf 负责开机加载）
+[ -x /sbin/fw4 ] || exit 0
+uci -q set firewall.@defaults[0].fullcone='1'
+uci -q set firewall.@defaults[0].fullcone6='0'
+uci -q delete network.globals.ula_prefix 2>/dev/null
+uci -q commit firewall
+uci -q commit network
+sysctl -qw net.ipv6.conf.all.disable_ipv6=1 2>/dev/null
+sysctl -qw net.ipv6.conf.default.disable_ipv6=1 2>/dev/null
+exit 0
