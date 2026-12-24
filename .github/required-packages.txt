@@ -6,17 +6,21 @@
 #   # 开头 / 空行        → 忽略
 
 # ---------------------------------------------------------------
-# 主题（对齐 ipq60xx：6 套，默认 bootstrap）
+# 主题（对齐 ipq60xx：7 套，默认 bootstrap；argon 已彻底移除）
 luci-theme-bootstrap
+luci-theme-design
 luci-theme-footstrap
 luci-theme-7dollar
 luci-theme-aurora
 luci-theme-maofan
 luci-theme-vantage
 !luci-theme-argon
+# 仪表盘（maofan 等主题的首页链接 admin/dashboard 依赖它）
+luci-mod-dashboard
+luci-i18n-dashboard-zh-cn
 
 # ---------------------------------------------------------------
-# 插件（对齐 ipq60xx：OpenClash / ttyd / Lucky / autoreboot / mini-diskmanager / partexp）
+# 插件（对齐 ipq60xx：OpenClash / ttyd / Lucky / autoreboot）
 luci-app-openclash
 luci-app-lucky
 luci-i18n-lucky-zh-cn
@@ -24,10 +28,34 @@ ttyd
 luci-app-ttyd
 luci-i18n-ttyd-zh-cn
 luci-app-autoreboot
-luci-app-mini-diskmanager
-luci-i18n-mini-diskmanager-zh-cn
-luci-app-partexp
-luci-i18n-partexp-zh-cn
+
+# 磁盘类插件/工具一律不得残留（磁盘管理 / 分区扩容 / 分区表 / 文件系统 / 硬盘工具）
+!luci-app-mini-diskmanager
+!luci-i18n-mini-diskmanager-zh-cn
+!luci-app-partexp
+!luci-i18n-partexp-zh-cn
+!luci-app-diskman
+!diskmanager
+!automount
+!blkid
+!cfdisk
+!cgdisk
+!exfat-fsck
+!exfat-mkfs
+!fdisk
+!gdisk
+!sfdisk
+!sgdisk
+!lsblk
+!parted
+!btrfs-progs
+!e2fsprogs
+!f2fs-tools
+!mount-utils
+!kmod-fs-btrfs
+!kmod-usb-storage
+!kmod-usb-storage-extras
+!kmod-usb-storage-uas
 
 # 删除插件（与 ipq60xx 一致）
 !luci-app-attendedsysupgrade
