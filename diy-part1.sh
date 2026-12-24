@@ -1,14 +1,15 @@
 #!/bin/bash
 #
-# 基于 P3TERX/Actions-OpenWrt 模板改造
 # File name: diy-part1.sh
-# Description: RTL9617C OpenWrt DIY script part 1（在 feeds update 之前运行，cwd = openwrt 根目录）
+# Description: RTL9617C 主路由固件 DIY script part 1（在 feeds update 之前运行，cwd = openwrt 根目录）
 #
-# 本仓库（Actions-OpenWrt-RTL9617C）用途：
-#   把 crysister/rtl9617c-immortalwrt（默认 master 分支，也兼容 lyq1996/rtl9617c-openwrt refactor）编成固件，内置常用插件组合：
-#     - RTL9617C 全套原生 PON / PE / QoS-v2 / FXS / WFO（来自 feeds/rtl9617c）
-#     - luci-app-frpc + frpc（官方 luci / packages feed）
-#     - luci-app-zerotier（官方 OpenWrt luci 缺此包，从 immortalwrt/luci 稀疏拉取）+ zerotier（官方 packages feed）
+# 对齐 ipq60xx-firmware 仓库风格：
+#   - 主题：bootstrap / footstrap / 7dollar / aurora / maofan / vantage（默认 bootstrap）
+#   - 插件：OpenClash（feeds 自带）/ ttyd / Lucky / autoreboot / mini-diskmanager / partexp
+#   - 螃蟹特色：rtl9617c-packages（PON / PE / QoS v2 / IPTV v2 / MultiWAN / FXS / FTTR）
+#              + rtl9617c-toys（状态温度 / 客户端速率 / PON 桥接助手）
+#   - 全锥型 NAT：kmod-nft-fullcone（见 configs/taurus.config + files/etc/uci-defaults/98-fullcone-ipv6）
+#   - IPv6：彻底关闭
 #
 
 set -o pipefail
@@ -270,125 +271,80 @@ else
 fi
 
 # ---------------------------------------------------------
-# 插件开关
-# 默认值可被环境变量覆盖（workflow_dispatch 的可选插件开关）
 # ---------------------------------------------------------
-ADD_ZEROTIER_LUCI="${ADD_ZEROTIER_LUCI:-true}"  # luci-app-zerotier（若上游 feeds 已用 immortalwrt/luci 则自动跳过防撞车）
-
-ADD_PASSWALL2="${ADD_PASSWALL2:-false}"   # luci-app-passwall2
-ADD_OPENCLASH="${ADD_OPENCLASH:-false}"   # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
-ADD_MOSDNS="${ADD_MOSDNS:-false}"         # luci-app-mosdns
-ADD_LUCKY="${ADD_LUCKY:-false}"           # luci-app-lucky（DDNS + 反向代理）
-
-USES_IMMORTAL_LUCI=false
-if [ -f feeds.conf.default ] && grep -qi 'immortalwrt/luci' feeds.conf.default; then
-  USES_IMMORTAL_LUCI=true
-  echo "ℹ️ 检测到上游 feeds 使用 immortalwrt/luci（自带 luci-app-zerotier）"
-fi
-
+# LuCI 主题（对齐 ipq60xx：只装主题包本身，不引入附带应用/插件）
+#   luci-theme-bootstrap 为 LuCI 官方内置主题（feeds/luci/themes），无需克隆
 # ---------------------------------------------------------
-# luci-app-zerotier（官方 OpenWrt luci 无此包，从 immortalwrt/luci 稀疏拉取）
-# ⚠ 必须将 Makefile 里的 `include ../../luci.mk` 改为 `include $(TOPDIR)/feeds/luci/luci.mk`
-# ---------------------------------------------------------
-if [ "$ADD_ZEROTIER_LUCI" = "true" ]; then
-  if [ "$USES_IMMORTAL_LUCI" = "true" ]; then
-    echo "⏭️ 跳过 clone luci-app-zerotier（immortalwrt/luci feed 已自带，避免重名包冲突）"
-  else
-    ZT_TMP="$(mktemp -d)/immortal-luci"
-    echo "--- sparse clone immortalwrt/luci applications/luci-app-zerotier ---"
-    if git clone --depth 1 --filter=blob:none --sparse -b master https://github.com/immortalwrt/luci "$ZT_TMP" 2>&1 | tail -3 \
-       && git -C "$ZT_TMP" sparse-checkout set applications/luci-app-zerotier \
-       && [ -f "$ZT_TMP/applications/luci-app-zerotier/Makefile" ]; then
-      rm -rf "$PKG_DIR/luci-app-zerotier"
-      cp -r "$ZT_TMP/applications/luci-app-zerotier" "$PKG_DIR/luci-app-zerotier"
-      sed -i 's|include \.\./\.\./luci\.mk|include $(TOPDIR)/feeds/luci/luci.mk|' "$PKG_DIR/luci-app-zerotier/Makefile"
-      if grep -q '\.\./\.\./luci\.mk' "$PKG_DIR/luci-app-zerotier/Makefile"; then
-        echo "::error::luci-app-zerotier Makefile 里的 ../../luci.mk 替换失败"
-        exit 1
-      fi
-      echo "✅ 已就绪: luci-app-zerotier（luci.mk 路径已修正）"
-    else
-      echo "::error::luci-app-zerotier 拉取失败"
-      rm -rf "$ZT_TMP"
+clone_theme() {  # clone_theme <包目录名> <仓库地址> <分支> [仓库内的包子目录]
+  local name="$1" repo="$2" branch="$3" subdir="$4" tmp i
+  tmp="$(mktemp -d)"
+  for i in 1 2 3; do
+    if git clone --depth 1 --single-branch -b "$branch" "$repo" "$tmp/src"; then
+      break
+    fi
+    rm -rf "$tmp/src"
+    if [ "$i" = 3 ]; then
+      echo "::error::clone theme failed: $repo" >&2
+      rm -rf "$tmp"
       exit 1
     fi
-    rm -rf "$ZT_TMP"
-  fi
-fi
-
-# ---------------------------------------------------------
-# passwall2
-# ---------------------------------------------------------
-if [ "$ADD_PASSWALL2" = "true" ]; then
-  if ! clone https://github.com/Openwrt-Passwall/openwrt-passwall2 "$PKG_DIR/openwrt-passwall2" main; then
-    echo "::error::openwrt-passwall2 拉取失败"
-    exit 1
-  fi
-  if ! clone https://github.com/xiaorouji/openwrt-passwall-packages "$PKG_DIR/openwrt-passwall-packages" main; then
-    echo "::error::openwrt-passwall-packages 拉取失败"
-    exit 1
-  fi
-fi
-
-# ---------------------------------------------------------
-# openclash
-# ---------------------------------------------------------
-if [ "$ADD_OPENCLASH" = "true" ]; then
-  echo "::warning::OpenClash 会触发 Ruby/Rust 编译，耗时极长"
-  if ! clone https://github.com/vernesong/OpenClash "$PKG_DIR/OpenClash" master; then
-    echo "::error::OpenClash 拉取失败"
-    exit 1
-  fi
-  mv "$PKG_DIR/OpenClash/luci-app-openclash" "$PKG_DIR/luci-app-openclash" 2>/dev/null || true
-  rm -rf "$PKG_DIR/OpenClash"
-  if [ ! -f "$PKG_DIR/luci-app-openclash/Makefile" ]; then
-    echo "::error::luci-app-openclash Makefile 不存在（OpenClash 仓库结构可能变化）"
-    exit 1
-  fi
-fi
-
-# ---------------------------------------------------------
-# mosdns
-# ---------------------------------------------------------
-if [ "$ADD_MOSDNS" = "true" ]; then
-  MD_TMP="$(mktemp -d)/mosdns"
-  if clone https://github.com/sbwml/luci-app-mosdns "$MD_TMP" v5 \
-     && [ -f "$MD_TMP/luci-app-mosdns/Makefile" ]; then
-    rm -rf "$PKG_DIR/luci-app-mosdns" "$PKG_DIR/geo2txt"
-    cp -r "$MD_TMP/luci-app-mosdns" "$PKG_DIR/"
-    if [ -f "$MD_TMP/geo2txt/Makefile" ]; then
-      cp -r "$MD_TMP/geo2txt" "$PKG_DIR/"
-      echo "✅ 已拷贝: geo2txt（luci-app-mosdns 依赖）"
-    fi
-    echo "✅ 已拷贝: luci-app-mosdns（本体用 feeds）"
+    sleep 3
+  done
+  rm -rf "$PKG_DIR/$name"
+  if [ -n "$subdir" ]; then
+    cp -a "$tmp/src/$subdir" "$PKG_DIR/$name"
   else
-    echo "::error::luci-app-mosdns 拉取失败或结构变化"
-    exit 1
+    cp -a "$tmp/src" "$PKG_DIR/$name"
   fi
-  rm -rf "$MD_TMP"
-fi
+  rm -rf "$PKG_DIR/$name/.git" "$tmp"
+  echo "✅ 主题就绪: $name"
+}
 
-# --- lucky ---
-if [ "$ADD_LUCKY" = "true" ]; then
-  if ! clone https://github.com/sirpdboy/luci-app-lucky "$PKG_DIR/luci-app-lucky" main; then
-    echo "::error::luci-app-lucky 拉取失败"
-    exit 1
-  fi
-  if [ ! -f "$PKG_DIR/luci-app-lucky/luci-app-lucky/Makefile" ] && [ ! -f "$PKG_DIR/luci-app-lucky/Makefile" ]; then
-    echo "::error::luci-app-lucky 目录结构不符（缺少 luci-app-lucky/Makefile）"
-    exit 1
-  fi
+clone_theme luci-theme-footstrap https://github.com/VizzleTF/luci-theme-footstrap main luci-theme-footstrap
+clone_theme luci-theme-7dollar   https://github.com/itsmaiGe/luci-theme-7dollar main
+# OpenWrt master 的 luci.mk 会用宿主 ucode 预编译 .ut 模板（ucode -T -c），
+# 7dollar 的模板 import 了主题自带的 ucode 模块 luci.7dollar，编译期找不到该模块会直接报错。
+# 像 luci.mk 对 luci.core 那样把它声明为运行时动态链接即可（luci.mk 里是 ?=，这里覆盖生效）。
+if ! grep -q 'dynlink=luci\.7dollar' "$PKG_DIR/luci-theme-7dollar/Makefile"; then
+  sed -i 's|^include \$(TOPDIR)/feeds/luci/luci\.mk|LUCI_UT_CFLAGS?=no-interp,dynlink=luci.core,dynlink=luci.7dollar,dynlink=digest,dynlink=log,dynlink=nl80211,dynlink=resolv,dynlink=rtnl,dynlink=ubus,dynlink=uci,dynlink=uloop\n&|' "$PKG_DIR/luci-theme-7dollar/Makefile"
 fi
+clone_theme luci-theme-aurora    https://github.com/eamonxg/luci-theme-aurora master
+clone_theme luci-theme-maofan    https://github.com/huladabang/luci-theme-maofan main packages/luci-theme-maofan
+clone_theme luci-theme-vantage   https://github.com/anothaDev/luci-theme-vantage main luci-theme-vantage
 
 # ---------------------------------------------------------
-# 校验：默认开启的插件必须拉到，否则 defconfig 会静默剔除
+# 插件（对齐 ipq60xx：OpenClash 直接取 immortalwrt/luci feed 自带版本；
+# Lucky / partexp / mini-diskmanager 从上游仓库克隆）
 # ---------------------------------------------------------
-if [ "$USES_IMMORTAL_LUCI" != "true" ]; then
-  if [ "$ADD_ZEROTIER_LUCI" = "true" ] && [ ! -f "$PKG_DIR/luci-app-zerotier/Makefile" ]; then
-    echo "::error::luci-app-zerotier 未拉到"
+
+# Lucky：反向代理 + 证书申请 + DDNS（monorepo，拆出 luci-app-lucky 与 lucky）
+LUCKY_TMP="$(mktemp -d)"
+if git clone --depth 1 --single-branch --branch main https://github.com/sirpdboy/luci-app-lucky.git "$LUCKY_TMP/src"; then
+  rm -rf "$PKG_DIR/luci-app-lucky" "$PKG_DIR/lucky"
+  cp -a "$LUCKY_TMP/src/luci-app-lucky" "$PKG_DIR/luci-app-lucky"
+  cp -a "$LUCKY_TMP/src/lucky" "$PKG_DIR/lucky"
+  rm -rf "$PKG_DIR/luci-app-lucky/.git" "$PKG_DIR/lucky/.git"
+  echo "✅ 插件就绪: luci-app-lucky + lucky"
+else
+  echo "::error::luci-app-lucky 拉取失败"
+  rm -rf "$LUCKY_TMP"
+  exit 1
+fi
+rm -rf "$LUCKY_TMP"
+
+# partexp：分区扩容
+clone https://github.com/sirpdboy/luci-app-partexp.git "$PKG_DIR/luci-app-partexp" main
+# mini-diskmanager：磁盘管理
+clone https://github.com/4IceG/luci-app-mini-diskmanager.git "$PKG_DIR/luci-app-mini-diskmanager" main
+
+# 自检：默认启用的插件源码必须存在，否则 defconfig 会静默剔除
+for d in luci-theme-footstrap luci-theme-7dollar luci-theme-aurora luci-theme-maofan luci-theme-vantage \
+         luci-app-lucky lucky luci-app-partexp luci-app-mini-diskmanager; do
+  if [ ! -f "$PKG_DIR/$d/Makefile" ]; then
+    echo "::error::$PKG_DIR/$d/Makefile 不存在，插件/主题未就绪"
     exit 1
   fi
-fi
+done
 
 echo "=========================================="
 echo "diy-part1.sh 完成"

@@ -3,6 +3,7 @@
 #
 # 本 workflow 运行在 PoorMilk/rtl9617c-immortalwrt（crysister/rtl9617c-immortalwrt 的 fork）内：
 #   - 每周五 18:00 UTC 定时编译（默认 all = TYFZA1 2.5G / TYFCA1 2.5G / PT1500-H01 2.5G 三款）
+#   - 主路由定位：主题/插件对齐 ipq60xx-firmware；全锥型 NAT 开启；IPv6 彻底关闭
 #   - 也支持 Actions 页面 workflow_dispatch 手动选择机型和参数
 #   - 产物按固定命名发布到本仓库 Release（保留最近 6 个，latest 指向最新一次构建）
 #
@@ -57,29 +58,14 @@ on:
           - 'true'
           - 'false'
       openclash:
-        description: '可选插件：OpenClash（自动切换 dnsmasq-full，首次编译较慢）'
+        description: '插件：OpenClash（对齐 ipq60xx，默认开；自动切 dnsmasq-full）'
         required: false
-        default: false
-        type: boolean
-      passwall2:
-        description: '可选插件：PassWall 2（拉取 openwrt-passwall2 + passwall-packages）'
-        required: false
-        default: false
-        type: boolean
-      mosdns:
-        description: '可选插件：MosDNS（拉取 luci-app-mosdns + geo2txt）'
-        required: false
-        default: false
+        default: true
         type: boolean
       lucky:
-        description: '可选插件：Lucky（DDNS / 反向代理）'
+        description: '插件：Lucky（DDNS / 反向代理，对齐 ipq60xx，默认开）'
         required: false
-        default: false
-        type: boolean
-      wireguard:
-        description: '可选插件：WireGuard（wireguard-tools + luci-proto-wireguard）'
-        required: false
-        default: false
+        default: true
         type: boolean
       extra_packages:
         description: '额外编译的 package（空格或逗号分隔，如 luci-app-ttyd kmod-usb-storage；插件请优先用上面的勾选项）'
@@ -118,6 +104,11 @@ on:
         type: boolean
       rtl9617c_status_temp:
         description: '9617c 组件：状态页温度挂件（依赖 PON 组件）'
+        required: false
+        default: true
+        type: boolean
+      rtl9617c_toys:
+        description: '9617c 组件：toys 小挂件（客户端速率 / PON 桥接助手）'
         required: false
         default: true
         type: boolean
@@ -239,10 +230,6 @@ jobs:
 
     - name: Load custom feeds
       env:
-        ADD_OPENCLASH: ${{ github.event.inputs.openclash || 'false' }}
-        ADD_PASSWALL2: ${{ github.event.inputs.passwall2 || 'false' }}
-        ADD_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
-        ADD_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
         ADD_FTTR: ${{ github.event.inputs.rtl9617c_fttr || 'true' }}
         ADD_FXS: ${{ github.event.inputs.rtl9617c_fxs || 'true' }}
       run: |
@@ -270,6 +257,15 @@ jobs:
         ./scripts/feeds install -a
         if [ -d feeds/rtl9617c ]; then
           ./scripts/feeds install -a -f -p rtl9617c
+        fi
+
+    - name: Copy files overlay
+      run: |
+        if [ -d "$GITHUB_WORKSPACE/files" ]; then
+          mkdir -p openwrt/files
+          cp -a "$GITHUB_WORKSPACE/files/." openwrt/files/
+          chmod +x openwrt/files/etc/uci-defaults/* 2>/dev/null || true
+          find openwrt/files -type f | sed 's/^/  files: /'
         fi
 
     - name: Load custom configuration
@@ -327,11 +323,9 @@ jobs:
         OPT_RTL9617C_IPTV_V2: ${{ github.event.inputs.rtl9617c_iptv_v2 || 'true' }}
         OPT_RTL9617C_MULTIWAN: ${{ github.event.inputs.rtl9617c_multiwan || 'false' }}
         OPT_RTL9617C_STATUS_TEMP: ${{ github.event.inputs.rtl9617c_status_temp || 'true' }}
-        OPT_OPENCLASH: ${{ github.event.inputs.openclash || 'false' }}
-        OPT_PASSWALL2: ${{ github.event.inputs.passwall2 || 'false' }}
-        OPT_MOSDNS: ${{ github.event.inputs.mosdns || 'false' }}
-        OPT_LUCKY: ${{ github.event.inputs.lucky || 'false' }}
-        OPT_WIREGUARD: ${{ github.event.inputs.wireguard || 'false' }}
+        OPT_RTL9617C_TOYS: ${{ github.event.inputs.rtl9617c_toys || 'true' }}
+        OPT_OPENCLASH: ${{ github.event.inputs.openclash || 'true' }}
+        OPT_LUCKY: ${{ github.event.inputs.lucky || 'true' }}
         EXTRA_PACKAGES: ${{ github.event.inputs.extra_packages || '' }}
         OPTIONAL_PACKAGES_FILE: ${{ runner.temp }}/optional-packages.txt
       run: |

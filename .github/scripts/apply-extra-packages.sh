@@ -8,10 +8,10 @@
 # 环境变量：
 #   OPT_RTL9617C_PON / OPT_RTL9617C_PE / OPT_RTL9617C_QOS_V2 /
 #   OPT_RTL9617C_QOS_V1 / OPT_RTL9617C_IPTV_V2 / OPT_RTL9617C_MULTIWAN /
-#   OPT_RTL9617C_STATUS_TEMP
-#       true | false（PON/PE/QoS-v2/IPTV/状态挂件默认 true，QoS-v1/MultiWAN 默认 false）
-#   OPT_OPENCLASH / OPT_PASSWALL2 / OPT_MOSDNS / OPT_LUCKY / OPT_WIREGUARD
-#       true | false（默认 false）
+#   OPT_RTL9617C_STATUS_TEMP / OPT_RTL9617C_TOYS
+#       true | false（PON/PE/QoS-v2/IPTV/状态挂件/toys 默认 true，QoS-v1/MultiWAN 默认 false）
+#   OPT_OPENCLASH / OPT_LUCKY
+#       true | false（默认 true，对齐 ipq60xx 插件组合）
 #   EXTRA_PACKAGES
 #       空格 / 逗号分隔的额外 package 名
 #   OPTIONAL_PACKAGES_FILE
@@ -111,34 +111,23 @@ if [ "${OPT_RTL9617C_STATUS_TEMP:-true}" = "true" ]; then
   enable_pkg luci-app-rtl9617c-status-temp
 fi
 
-if [ "${OPT_OPENCLASH:-false}" = "true" ]; then
-  echo "--- 插件: OpenClash ---"
+if [ "${OPT_RTL9617C_TOYS:-true}" = "true" ]; then
+  echo "--- 9617c 组件: toys 小挂件（客户端速率 / PON 桥接助手）---"
+  enable_pkg luci-app-rtl9617c-client-stats
+  enable_pkg luci-app-rtl9617c-pon-bridge
+fi
+
+if [ "${OPT_OPENCLASH:-true}" = "true" ]; then
+  echo "--- 插件: OpenClash（对齐 ipq60xx）---"
   enable_pkg luci-app-openclash
   # OpenClash 硬依赖 dnsmasq-full，与基础配置中的 dnsmasq 互斥
   enable_pkg dnsmasq-full
   disable_pkg dnsmasq
 fi
 
-if [ "${OPT_PASSWALL2:-false}" = "true" ]; then
-  echo "--- 插件: PassWall 2 ---"
-  enable_pkg luci-app-passwall2
-fi
-
-if [ "${OPT_MOSDNS:-false}" = "true" ]; then
-  echo "--- 插件: MosDNS ---"
-  enable_pkg luci-app-mosdns
-fi
-
-if [ "${OPT_LUCKY:-false}" = "true" ]; then
-  echo "--- 插件: Lucky ---"
+if [ "${OPT_LUCKY:-true}" = "true" ]; then
+  echo "--- 插件: Lucky（对齐 ipq60xx）---"
   enable_pkg luci-app-lucky
-fi
-
-if [ "${OPT_WIREGUARD:-false}" = "true" ]; then
-  echo "--- 插件: WireGuard ---"
-  enable_pkg kmod-wireguard
-  enable_pkg wireguard-tools
-  enable_pkg luci-proto-wireguard
 fi
 
 if [ -n "${EXTRA_PACKAGES:-}" ]; then
