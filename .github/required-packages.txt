@@ -118,7 +118,7 @@ kmod-tcp-bbr
 !kmod-wireguard
 !kmod-sched-cake
 !kmod-ifb
-!kmod-sched-core
+# kmod-sched-core 由 luci-app-rtl9617c-qos-v2 依赖（tc / flower / act-police）自动拉取，不列入禁用
 !kmod-sched-connmark
 !kmod-sched-ctinfo
 kmod-nf-conntrack-netlink
