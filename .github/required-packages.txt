@@ -6,8 +6,13 @@
 #   # 开头 / 空行        → 忽略
 
 # ---------------------------------------------------------------
-# 主题（只保留 design；bootstrap 自带 dark/light 共三个包太臃肿，其余主题全部移除）
-luci-theme-design
+# 主题（只保留 maofan：huladabang/luci-theme-maofan；其余主题全部移除）
+luci-theme-maofan
+luci-app-maofan
+maofan-data
+maofan-stun
+!maofan-screen
+!luci-theme-design
 !luci-theme-bootstrap
 !luci-theme-bootstrap-dark
 !luci-theme-bootstrap-light
@@ -15,21 +20,21 @@ luci-theme-design
 !luci-theme-footstrap
 !luci-theme-7dollar
 !luci-theme-aurora
-!luci-theme-maofan
 !luci-theme-vantage
 # 仪表盘
 luci-mod-dashboard
 luci-i18n-dashboard-zh-cn
 
 # ---------------------------------------------------------------
-# 插件（对齐 ipq60xx：OpenClash / ttyd / Lucky / autoreboot）
+# 插件（对齐 ipq60xx：OpenClash / Lucky / autoreboot）
 luci-app-openclash
 luci-app-lucky
 luci-i18n-lucky-zh-cn
-ttyd
-luci-app-ttyd
-luci-i18n-ttyd-zh-cn
 luci-app-autoreboot
+# ttyd 在本固件 1.7.7-r1 启动即退出不可用，不编（需要时用 extra_packages 自行加回）
+!ttyd
+!luci-app-ttyd
+!luci-i18n-ttyd-zh-cn
 
 # 磁盘类插件/工具一律不得残留（磁盘管理 / 分区扩容 / 分区表 / 文件系统 / 硬盘工具）
 !luci-app-mini-diskmanager
@@ -66,6 +71,7 @@ luci-app-autoreboot
 !luci-app-natmapt
 !luci-app-samba4
 !luci-app-upnp
+!miniupnpd
 !luci-app-wolultra
 !tailscale
 !luci-app-tailscale-community
@@ -82,8 +88,6 @@ luci-i18n-base-zh-cn
 luci-i18n-firewall-zh-cn
 luci-i18n-package-manager-zh-cn
 luci-compat
-luci-lua-runtime
-ucode-mod-lua
 curl
 htop
 iperf3
@@ -103,20 +107,20 @@ libpthread
 librt
 
 # ---------------------------------------------------------------
-# 硬件转发 / 全锥 NAT / 隧道 / BBR / CAKE
+# 硬件转发 / 全锥 NAT / 隧道 / BBR（动态公网 IPv4 主路由：WireGuard / SQM(CAKE) 全部不编）
 kmod-nf-flow
 kmod-nft-bridge
 kmod-nft-offload
 kmod-nft-tproxy
 kmod-tun
-kmod-wireguard
 kmod-nft-fullcone
-kmod-sched-cake
 kmod-tcp-bbr
-kmod-ifb
-kmod-sched-core
-kmod-sched-connmark
-kmod-sched-ctinfo
+!kmod-wireguard
+!kmod-sched-cake
+!kmod-ifb
+!kmod-sched-core
+!kmod-sched-connmark
+!kmod-sched-ctinfo
 kmod-nf-conntrack-netlink
 kmod-inet-diag
 kmod-dummy
@@ -170,5 +174,11 @@ dnsmasq
 
 # ---------------------------------------------------------------
 # IPTV v2 融合套件（rtl9617c feed: luci-app-rtl9617c-iptv-v2）
-# 主包由 workflow 的 rtl9617c_iptv_v2 开关选择；WITH_RTP2HTTPD 固定关闭。
+# 主包由 workflow 的 rtl9617c_iptv_v2 开关选择；三个可选外部代理后端固定关闭
+# （用包内自带的 rtl9617c-iptv-msd 即可），udpxy / msd_lite / rtp2httpd 不得残留。
 !luci-app-rtl9617c-iptv-v2_WITH_RTP2HTTPD
+!luci-app-rtl9617c-iptv-v2_WITH_UDPXY
+!luci-app-rtl9617c-iptv-v2_WITH_MSD_LITE
+!udpxy
+!msd_lite
+!rtp2httpd

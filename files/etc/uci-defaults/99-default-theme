@@ -1,7 +1,9 @@
 #!/bin/sh
-# 保持固件默认主题为 Design（本固件唯一安装的主题）：
-# design 主题自带的 30_luci-theme-design 会在首次启动时注册主题并设为当前主题，
-# 本脚本排在它之后执行再确认一遍。
-uci -q set luci.main.mediaurlbase='/luci-static/design'
+# 固件默认主题固定为 MaoFan（本固件唯一安装的主题）：
+#   1) 注册主题（luci-theme-maofan 自带的 30-luci-theme-maofan 也会做一次）；
+#   2) 把当前主题 mediaurlbase 指向 /luci-static/maofan；
+# 排在所有 30-* 主题脚本之后执行，确保首次开机与 sysupgrade 保留配置后都指向 maofan。
+uci -q set luci.themes.Maofan='/luci-static/maofan'
+uci -q set luci.main.mediaurlbase='/luci-static/maofan'
 uci -q commit luci
 exit 0

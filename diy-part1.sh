@@ -4,8 +4,11 @@
 # Description: RTL9617C 主路由固件 DIY script part 1（在 feeds update 之前运行，cwd = openwrt 根目录）
 #
 # 对齐 ipq60xx-firmware 仓库风格：
-#   - 主题：只保留 design（bootstrap 自带 dark/light 共三个包太臃肿，其余主题全部移除）
-#   - 插件：OpenClash（feeds 自带）/ ttyd / Lucky / autoreboot（无磁盘类插件/工具）
+#   - 主题：只保留 maofan（huladabang/luci-theme-maofan，ucode 主题 + 猫点饭仪表盘）；
+#           其余主题（bootstrap / bootstrap-dark / bootstrap-light / design / argon /
+#           footstrap / 7dollar / aurora / vantage）全部不编
+#   - 插件：OpenClash（feeds 自带）/ Lucky / autoreboot（无磁盘类插件/工具；
+#           ttyd 在本固件不可用、udpxy/msd_lite 等冗余代理不编）
 #   - 螃蟹特色：rtl9617c-packages（PON / PE / QoS v2 / IPTV v2 / MultiWAN / FXS / FTTR）
 #              + rtl9617c-toys（状态温度 / 客户端速率 / PON 桥接助手）
 #   - 全锥型 NAT：kmod-nft-fullcone（见 configs/taurus.config + files/etc/uci-defaults/98-fullcone-ipv6）
@@ -271,38 +274,42 @@ else
 fi
 
 # ---------------------------------------------------------
-# LuCI 主题：只保留 design（其余主题全部移除）
-#   bootstrap 自带 bootstrap / bootstrap-dark / bootstrap-light 三个主题包，太臃肿；
-#   footstrap / 7dollar / aurora / maofan / vantage / argon 全部移除，不再克隆
+# LuCI 主题：只保留 maofan（huladabang/luci-theme-maofan）
+#   - ucode 模板主题（非 Lua），自带猫点饭仪表盘、连接监控、静态 IP 分配；
+#   - 一次克隆整个 monorepo，拆出 4 个包进 package/custom：
+#       luci-theme-maofan（主题外壳）
+#       luci-app-maofan（仪表盘 App）
+#       maofan-data（采集后端 + rpcd + /etc/config/maofan）
+#       maofan-stun（RFC 5780 NAT 类型探测小工具，maofan-data 运行期调用）
+#     maofan-screen 仅 GL.iNet GL-VB7200BE 带屏机型，不编；
+#   - 其余主题（bootstrap / bootstrap-dark / bootstrap-light / design / argon /
+#     footstrap / 7dollar / aurora / vantage）全部不克隆、不编译。
 # ---------------------------------------------------------
-clone_theme() {  # clone_theme <包目录名> <仓库地址> <分支> [仓库内的包子目录]
-  local name="$1" repo="$2" branch="$3" subdir="$4" tmp i
-  tmp="$(mktemp -d)"
-  for i in 1 2 3; do
-    if git clone --depth 1 --single-branch -b "$branch" "$repo" "$tmp/src"; then
-      break
-    fi
-    rm -rf "$tmp/src"
-    if [ "$i" = 3 ]; then
-      echo "::error::clone theme failed: $repo" >&2
-      rm -rf "$tmp"
-      exit 1
-    fi
-    sleep 3
-  done
-  rm -rf "$PKG_DIR/$name"
-  if [ -n "$subdir" ]; then
-    cp -a "$tmp/src/$subdir" "$PKG_DIR/$name"
-  else
-    cp -a "$tmp/src" "$PKG_DIR/$name"
+MAOFAN_TMP="$(mktemp -d)"
+for i in 1 2 3; do
+  if git clone --depth 1 --single-branch https://github.com/huladabang/luci-theme-maofan.git "$MAOFAN_TMP/src"; then
+    break
   fi
-  rm -rf "$PKG_DIR/$name/.git" "$tmp"
-  echo "✅ 主题就绪: $name"
-}
-
-clone_theme luci-theme-design    https://github.com/0x676e67/luci-theme-design js
-# design 是 Lua 模板主题（luasrc/view/themes/design/*.htm），需要 Lua 运行时桥接才能渲染
-sed -i 's|^LUCI_DEPENDS:=.*|LUCI_DEPENDS:=+luci-lua-runtime +luci-compat|' "$PKG_DIR/luci-theme-design/Makefile"
+  rm -rf "$MAOFAN_TMP/src"
+  if [ "$i" = 3 ]; then
+    echo "::error::clone theme failed: https://github.com/huladabang/luci-theme-maofan" >&2
+    rm -rf "$MAOFAN_TMP"
+    exit 1
+  fi
+  sleep 3
+done
+rm -rf "$PKG_DIR/luci-theme-maofan" "$PKG_DIR/luci-app-maofan" \
+       "$PKG_DIR/maofan-data" "$PKG_DIR/maofan-stun" "$PKG_DIR/maofan-screen"
+for p in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
+  if [ ! -f "$MAOFAN_TMP/src/packages/$p/Makefile" ]; then
+    echo "::error::maofan 包缺失: packages/$p/Makefile（上游仓库结构变了？）"
+    rm -rf "$MAOFAN_TMP"
+    exit 1
+  fi
+  cp -a "$MAOFAN_TMP/src/packages/$p" "$PKG_DIR/$p"
+  echo "✅ 主题包就绪: $p"
+done
+rm -rf "$MAOFAN_TMP"
 
 # ---------------------------------------------------------
 # 插件（对齐 ipq60xx：OpenClash 直接取 immortalwrt/luci feed 自带版本；
@@ -327,7 +334,7 @@ rm -rf "$LUCKY_TMP"
 # 磁盘类插件（partexp 分区扩容 / mini-diskmanager 磁盘管理）已按主路由定位全部移除
 
 # 自检：默认启用的插件源码必须存在，否则 defconfig 会静默剔除
-for d in luci-theme-design \
+for d in luci-theme-maofan luci-app-maofan maofan-data maofan-stun \
          luci-app-lucky lucky; do
   if [ ! -f "$PKG_DIR/$d/Makefile" ]; then
     echo "::error::$PKG_DIR/$d/Makefile 不存在，插件/主题未就绪"

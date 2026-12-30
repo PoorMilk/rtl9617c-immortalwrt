@@ -94,9 +94,14 @@ if [ "${OPT_RTL9617C_QOS_V1:-false}" = "true" ]; then
 fi
 
 if [ "${OPT_RTL9617C_IPTV_V2:-true}" = "true" ]; then
-  echo "--- 9617c 组件: IPTV v2 ---"
+  echo "--- 9617c 组件: IPTV v2（不编 udpxy / msd_lite / rtp2httpd 外部代理）---"
   enable_pkg luci-app-rtl9617c-iptv-v2
   enable_pkg luci-i18n-rtl9617c-iptv-v2-zh-cn
+  # 三个可选外部代理后端默认是 y（会拉进 udpxy / msd_lite / rtp2httpd），
+  # 本固件只用包内自带的 rtl9617c-iptv-msd，统一显式关闭
+  disable_pkg luci-app-rtl9617c-iptv-v2_WITH_UDPXY
+  disable_pkg luci-app-rtl9617c-iptv-v2_WITH_MSD_LITE
+  disable_pkg luci-app-rtl9617c-iptv-v2_WITH_RTP2HTTPD
 fi
 
 if [ "${OPT_RTL9617C_MULTIWAN:-false}" = "true" ]; then

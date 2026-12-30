@@ -68,7 +68,7 @@ on:
         default: true
         type: boolean
       extra_packages:
-        description: '额外编译的 package（空格或逗号分隔，如 luci-app-ttyd kmod-usb-storage；插件请优先用上面的勾选项）'
+        description: '额外编译的 package（空格或逗号分隔，如 htop iperf3；插件请优先用上面的勾选项）'
         required: false
         default: ''
         type: string
@@ -302,7 +302,7 @@ jobs:
           exit 1
         fi
 
-        # release.config：ponwrt 官方发布版的额外包（BBR / cake / tproxy / wireguard 等）
+        # release.config：主路由转发 / 全锥 NAT / BBR 精简包（WireGuard / CAKE / mount-utils 已移除）
         # 以追加方式合并，已存在的同名符号以先出现的为准，所以放最后只补缺失项
         if [ -e configs/release.config ]; then
           echo "--- 叠加 configs/release.config 的额外包 ---"
