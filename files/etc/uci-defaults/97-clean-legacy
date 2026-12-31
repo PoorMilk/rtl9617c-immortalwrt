@@ -1,0 +1,46 @@
+#!/bin/sh
+# 清理旧固件/保留配置升级带来的残留，保证配置干净、简洁、必要（幂等）。
+# 只删除确定无用的项，不触碰 VLAN/PPPoE/静态绑定/OpenClash/Lucky/IPTV/主题等必要配置。
+
+# 1) 旧固件孤儿配置（对应程序已不存在）
+for f in 3proxy argon ddns-go ddnsto msd_lite nikki qmodem qmodem_led qmodem_sms \
+         shadowsocksr sms_forwarder ttyd udpxy ubus-at-daemon; do
+  rm -f "/etc/config/$f"
+done
+
+# 2) 防火墙：无主 include、旧 LY1800 端口转发、IPv6/IPSec 规则、wan6 引用、Lucky include 冗余 reload
+uci -q delete firewall.nikki
+uci -q delete firewall.shadowsocksr
+uci -q delete firewall.LUCKY_go.reload
+for name in Allow-DHCPv6 Allow-MLD Allow-ICMPv6-Input Allow-ICMPv6-Forward Allow-IPSec-ESP Allow-ISAKMP; do
+  for sec in $(uci show firewall | sed -n "s/^firewall\.\(@rule\[[0-9]*\]\)\.name='$name'$/\1/p" | sort -t'[' -k2 -n -r); do
+    uci -q delete "firewall.$sec"
+  done
+done
+for name in pt1500-web-2333 fnos-56666; do
+  for sec in $(uci show firewall | sed -n "s/^firewall\.\(@redirect\[[0-9]*\]\)\.name='$name'$/\1/p" | sort -t'[' -k2 -n -r); do
+    uci -q delete "firewall.$sec"
+  done
+done
+for sec in $(uci show firewall | sed -n 's/^firewall\.\(@zone\[[0-9]*\]\)=zone$/\1/p'); do
+  uci -q del_list "firewall.$sec.network=wan6"
+done
+uci -q commit firewall
+
+# 3) DHCP：无 odhcpd 包/无 wan6 接口，删除残留段
+uci -q delete dhcp.odhcpd
+uci -q delete dhcp.wan6
+uci -q commit dhcp
+
+# 4) 网络：IPv6 彻底关闭，删除 wan6/ULA/DUID 残留
+uci -q delete network.wan6
+uci -q delete network.globals.ula_prefix
+uci -q delete network.globals.dhcp_default_duid
+uci -q commit network
+
+# 5) socat：删除固件自带示例配置并禁用服务
+uci -q delete socat.http
+uci -q commit socat
+[ -x /etc/init.d/socat ] && /etc/init.d/socat disable 2>/dev/null
+
+exit 0
